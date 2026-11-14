@@ -274,6 +274,21 @@ static std::string decodeUrl(const std::string &str)
   return str;
 }
 
+const std::string *findValue(const ABWPropertyMap &propMap, const ABWPropertyMap *baseMap,
+                             const std::string &name)
+{
+  auto iter = propMap.find(name);
+  if (iter != propMap.end())
+    return &iter->second;
+  if (baseMap)
+  {
+    iter = baseMap->find(name);
+    if (iter != baseMap->end())
+      return &iter->second;
+  }
+  return nullptr;
+}
+
 std::string findProperty(const ABWPropertyMap &propMap, const char *const name)
 {
   if (!name)
@@ -282,6 +297,14 @@ std::string findProperty(const ABWPropertyMap &propMap, const char *const name)
   if (iter != propMap.end())
     return iter->second;
   return std::string();
+}
+
+std::string findProperty(const ABWStyledProperties &properties, const char *const name)
+{
+  if (!name)
+    return std::string();
+  const std::string *value = findValue(properties.m_own, properties.m_style.get(), name);
+  return value ? *value : std::string();
 }
 
 } // anonymous namespace
@@ -456,14 +479,20 @@ void libabw::ABWContentCollector::collectTextStyle(const char *name, const char 
   if (props)
     parsePropString(props, style.properties);
   if (name)
+  {
     m_documentState.m_textStyles[name] = style;
+    m_documentState.m_resolvedTextStyles.clear();
+  }
 }
 
-void libabw::ABWContentCollector::_recurseTextProperties(const char *name, ABWPropertyMap &styleProps)
+std::shared_ptr<const libabw::ABWPropertyMap>
+libabw::ABWContentCollector::_resolveTextStyle(const std::string &name)
 {
-  if (!name)
-    return;
+  const auto resolved = m_documentState.m_resolvedTextStyles.find(name);
+  if (resolved != m_documentState.m_resolvedTextStyles.end())
+    return resolved->second;
 
+  std::shared_ptr<ABWPropertyMap> styleProps = std::make_shared<ABWPropertyMap>();
   std::vector<std::string> chain(1, name);
   std::set<std::string> seen(chain.begin(), chain.end());
   while (chain.size() < MAX_STYLE_DEPTH)
@@ -482,7 +511,7 @@ void libabw::ABWContentCollector::_recurseTextProperties(const char *name, ABWPr
     if (iter != m_documentState.m_textStyles.end())
     {
       for (const auto &propertie : iter->second.properties)
-        styleProps[propertie.first] = propertie.second;
+        (*styleProps)[propertie.first] = propertie.second;
     }
 
     // Styles based on "Heading X" style are recognized as headings.
@@ -494,10 +523,12 @@ void libabw::ABWContentCollector::_recurseTextProperties(const char *name, ABWPr
       {
         // Abiword only has 4 levels of headings, but allow some more
         if ((0 < level) && (10 > level))
-          styleProps["libabw:outline-level"] = levelStr;
+          (*styleProps)["libabw:outline-level"] = levelStr;
       }
     }
   }
+  m_documentState.m_resolvedTextStyles[name] = styleProps;
+  return styleProps;
 }
 
 std::string libabw::ABWContentCollector::_findDocumentProperty(const char *const name)
@@ -546,7 +577,10 @@ void libabw::ABWContentCollector::collectDocumentProperties(const char *const pr
     parsePropString(props, m_documentState.m_documentStyle);
 }
 
-void libabw::ABWContentCollector::_addBorderProperties(const std::map<std::string, std::string> &map, librevenge::RVNGPropertyList &propList, const std::string &defaultUndefBorderProp)
+void libabw::ABWContentCollector::_addBorderProperties(const ABWPropertyMap &map,
+                                                      const ABWPropertyMap *baseMap,
+                                                      librevenge::RVNGPropertyList &propList,
+                                                      const std::string &defaultUndefBorderProp)
 {
   int setBorders=0;
   static char const *odtWh[4]= {"fo:border-left", "fo:border-right", "fo:border-top", "fo:border-bottom"};
@@ -554,14 +588,14 @@ void libabw::ABWContentCollector::_addBorderProperties(const std::map<std::strin
   {
     static char const *wh[4]= {"left", "right", "top", "bot"};
     std::string whString(wh[i]);
-    std::string tmp=whString+"-color";
-    if (map.find(tmp)==map.end()) continue;
-    std::string color=getColor(map.find(tmp)->second);
+    const std::string *value=findValue(map, baseMap, whString+"-color");
+    if (!value) continue;
+    std::string color=getColor(*value);
     if (color.empty())
       continue;
     int style;
-    tmp=whString+"-style";
-    if (map.find(tmp)==map.end() || !findInt(map.find(tmp)->second, style))
+    value=findValue(map, baseMap, whString+"-style");
+    if (!value || !findInt(*value, style))
       style=1;
     else if (style<=0 || style>=4)
     {
@@ -570,8 +604,8 @@ void libabw::ABWContentCollector::_addBorderProperties(const std::map<std::strin
     }
     ABWUnit unit(ABW_NONE);
     double width(0.0);
-    tmp=whString+"-thickness";
-    if (map.find(tmp)==map.end() || !findDouble(map.find(tmp)->second, width, unit))
+    value=findValue(map, baseMap, whString+"-thickness");
+    if (!value || !findDouble(*value, width, unit))
       width=0.01;
     else if (width<=0 || unit != ABW_IN)
       continue;
@@ -604,16 +638,9 @@ void libabw::ABWContentCollector::collectParagraphProperties(const char *level, 
     m_ps->m_currentListId = 0;
 
   m_ps->m_currentParagraphStyle.clear();
-  if (style)
-    _recurseTextProperties(style, m_ps->m_currentParagraphStyle);
-  else
-    _recurseTextProperties("Normal", m_ps->m_currentParagraphStyle);
-
-  ABWPropertyMap tmpProps;
+  m_ps->m_currentParagraphStyle.m_style = _resolveTextStyle(style ? style : "Normal");
   if (props)
-    parsePropString(props, tmpProps);
-  for (ABWPropertyMap::const_iterator iter = tmpProps.begin(); iter != tmpProps.end(); ++iter)
-    m_ps->m_currentParagraphStyle[iter->first] = iter->second;
+    parsePropString(props, m_ps->m_currentParagraphStyle.m_own);
   m_ps->m_inParagraphOrListElement = true;
 }
 
@@ -626,13 +653,9 @@ void libabw::ABWContentCollector::collectCharacterProperties(const char *style, 
 
   m_ps->m_currentCharacterStyle.clear();
   if (style)
-    _recurseTextProperties(style, m_ps->m_currentCharacterStyle);
-
-  ABWPropertyMap tmpProps;
+    m_ps->m_currentCharacterStyle.m_style = _resolveTextStyle(style);
   if (props)
-    parsePropString(props, tmpProps);
-  for (ABWPropertyMap::const_iterator iter = tmpProps.begin(); iter != tmpProps.end(); ++iter)
-    m_ps->m_currentCharacterStyle[iter->first] = iter->second;
+    parsePropString(props, m_ps->m_currentCharacterStyle.m_own);
 }
 
 void libabw::ABWContentCollector::collectSectionProperties(const char *footer, const char *footerLeft, const char *footerFirst, const char *footerLast,
@@ -1168,7 +1191,8 @@ void libabw::ABWContentCollector::_fillParagraphProperties(librevenge::RVNGPrope
     propList.insert("fo:break-before", "page");
   else if (m_ps->m_deferredColumnBreak)
     propList.insert("fo:break-before", "column");
-  _addBorderProperties(m_ps->m_currentParagraphStyle, propList);
+  _addBorderProperties(m_ps->m_currentParagraphStyle.m_own,
+                       m_ps->m_currentParagraphStyle.m_style.get(), propList);
   m_ps->m_deferredPageBreak = false;
   m_ps->m_deferredColumnBreak = false;
 }
@@ -1567,7 +1591,8 @@ void libabw::ABWContentCollector::_openTableCell()
     propList.insert("fo:background-color", bgColor.c_str());
 
   // by default, table cells have a small border
-  _addBorderProperties(m_ps->m_tableStates.top().m_currentCellProperties, propList,"0.01in solid #000000");
+  _addBorderProperties(m_ps->m_tableStates.top().m_currentCellProperties, nullptr, propList,
+                       "0.01in solid #000000");
   m_outputElements.addOpenTableCell(propList);
 
   m_ps->m_tableStates.top().m_currentTableCellNumberInRow++;

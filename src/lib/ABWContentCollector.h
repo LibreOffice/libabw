@@ -42,12 +42,31 @@ struct ABWStyle
   ABWPropertyMap properties;
 };
 
+//! the properties of a paragraph or a span
+struct ABWStyledProperties
+{
+  ABWStyledProperties() : m_style(), m_own() {}
+  void clear()
+  {
+    m_style.reset();
+    m_own.clear();
+  }
+
+  //! the properties of the whole style chain, or null for no style
+  std::shared_ptr<const ABWPropertyMap> m_style;
+  //! the properties given on the element itself, which override those of the style
+  ABWPropertyMap m_own;
+};
+
 //! the state that the body and every frame of one document share in the content pass
 struct ABWContentDocumentState
 {
-  ABWContentDocumentState() : m_textStyles(), m_documentStyle(), m_tableCounter(0), m_addedTableParts(0) {}
+  ABWContentDocumentState() : m_textStyles(), m_resolvedTextStyles(), m_documentStyle(),
+    m_tableCounter(0), m_addedTableParts(0) {}
 
   std::map<std::string, ABWStyle> m_textStyles;
+  //! the properties of the whole style chain of each text style name looked up so far
+  std::map<std::string, std::shared_ptr<const ABWPropertyMap>> m_resolvedTextStyles;
   ABWPropertyMap m_documentStyle;
 
   //! the number of tables opened so far in the document, frames included
@@ -96,8 +115,8 @@ struct ABWContentParsingState
   bool m_inParagraphOrListElement;
 
   ABWPropertyMap m_currentSectionStyle;
-  ABWPropertyMap m_currentParagraphStyle;
-  ABWPropertyMap m_currentCharacterStyle;
+  ABWStyledProperties m_currentParagraphStyle;
+  ABWStyledProperties m_currentCharacterStyle;
 
   double m_pageWidth;
   double m_pageHeight;
@@ -189,7 +208,9 @@ private:
 
   void _setMetadata();
 
-  void _addBorderProperties(const std::map<std::string, std::string> &map, librevenge::RVNGPropertyList &propList, const std::string &defaultUndefBorderProp="");
+  void _addBorderProperties(const ABWPropertyMap &map, const ABWPropertyMap *baseMap,
+                            librevenge::RVNGPropertyList &propList,
+                            const std::string &defaultUndefBorderProp="");
 
   void _openPageSpan();
   void _closePageSpan();
@@ -230,7 +251,7 @@ private:
   void _openFooter();
   void _closeFooter();
 
-  void _recurseTextProperties(const char *name, ABWPropertyMap &styleProps);
+  std::shared_ptr<const ABWPropertyMap> _resolveTextStyle(const std::string &name);
   std::string _findDocumentProperty(const char *name);
   std::string _findParagraphProperty(const char *name);
   std::string _findCharacterProperty(const char *name);
