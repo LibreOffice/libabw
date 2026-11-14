@@ -132,16 +132,25 @@ void parseTableColumns(const std::string &str, librevenge::RVNGPropertyListVecto
   if (str.empty())
     return;
 
-  std::string propString(boost::trim_copy_if(str, boost::is_any_of("/ ")));
-  std::vector<std::string> strVec;
-
-  boost::algorithm::split(strVec, propString, boost::is_any_of("/"), boost::token_compress_on);
-  for (auto &i : strVec)
+  const std::string propString(boost::trim_copy_if(str, boost::is_any_of("/ ")));
+  std::string::size_type start = 0;
+  while (start < propString.size() && columns.count() < MAX_TABLE_COLUMN)
   {
+    std::string::size_type end = propString.find('/', start);
+    if (end == std::string::npos)
+      end = propString.size();
+    // Consecutive separators count as one.
+    if (end == start)
+    {
+      ++start;
+      continue;
+    }
+    const std::string token(boost::trim_copy(propString.substr(start, end - start)));
+    start = end + 1;
+
     ABWUnit unit(ABW_NONE);
     double value(0.0);
-    boost::algorithm::trim(i);
-    if (findDouble(i, value, unit) || ABW_IN != unit)
+    if (findDouble(token, value, unit) || ABW_IN != unit)
     {
       librevenge::RVNGPropertyList propList;
       propList.insert("style:column-width", value);
