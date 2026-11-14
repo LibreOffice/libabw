@@ -30,6 +30,7 @@
 #define MAX_TABLE_COLUMN (1u << 16) // a safeguard against damaged left-attach and right-attach
 #define MAX_ADDED_TABLE_PARTS (1u << 18) // a safeguard against many damaged tables
 #define MAX_STYLE_DEPTH 64u // a safeguard against a damaged basedon chain
+#define MAX_TAB_STOPS 100u // a safeguard against a damaged tabstops property
 
 using boost::optional;
 
@@ -221,7 +222,11 @@ void parseTabStops(const std::string &str, librevenge::RVNGPropertyListVector &t
     boost::trim(i);
     librevenge::RVNGPropertyList tabStop;
     if (parseTabStop(i, tabStop))
+    {
       tabStops.append(tabStop);
+      if (tabStops.count() >= MAX_TAB_STOPS)
+        break;
+    }
   }
 }
 
@@ -303,7 +308,9 @@ std::string findProperty(const ABWStyledProperties &properties, const char *cons
 {
   if (!name)
     return std::string();
-  const std::string *value = findValue(properties.m_own, properties.m_style.get(), name);
+  const std::string *value = findValue(properties.m_own,
+                                       properties.m_style ? &properties.m_style->m_properties : nullptr,
+                                       name);
   return value ? *value : std::string();
 }
 
@@ -485,14 +492,15 @@ void libabw::ABWContentCollector::collectTextStyle(const char *name, const char 
   }
 }
 
-std::shared_ptr<const libabw::ABWPropertyMap>
+std::shared_ptr<const libabw::ABWResolvedTextStyle>
 libabw::ABWContentCollector::_resolveTextStyle(const std::string &name)
 {
   const auto resolved = m_documentState.m_resolvedTextStyles.find(name);
   if (resolved != m_documentState.m_resolvedTextStyles.end())
     return resolved->second;
 
-  std::shared_ptr<ABWPropertyMap> styleProps = std::make_shared<ABWPropertyMap>();
+  std::shared_ptr<ABWResolvedTextStyle> resolvedStyle = std::make_shared<ABWResolvedTextStyle>();
+  ABWPropertyMap &styleProps = resolvedStyle->m_properties;
   std::vector<std::string> chain(1, name);
   std::set<std::string> seen(chain.begin(), chain.end());
   while (chain.size() < MAX_STYLE_DEPTH)
@@ -511,7 +519,7 @@ libabw::ABWContentCollector::_resolveTextStyle(const std::string &name)
     if (iter != m_documentState.m_textStyles.end())
     {
       for (const auto &propertie : iter->second.properties)
-        (*styleProps)[propertie.first] = propertie.second;
+        styleProps[propertie.first] = propertie.second;
     }
 
     // Styles based on "Heading X" style are recognized as headings.
@@ -523,12 +531,13 @@ libabw::ABWContentCollector::_resolveTextStyle(const std::string &name)
       {
         // Abiword only has 4 levels of headings, but allow some more
         if ((0 < level) && (10 > level))
-          (*styleProps)["libabw:outline-level"] = levelStr;
+          styleProps["libabw:outline-level"] = levelStr;
       }
     }
   }
-  m_documentState.m_resolvedTextStyles[name] = styleProps;
-  return styleProps;
+  parseTabStops(findProperty(styleProps, "tabstops"), resolvedStyle->m_tabStops);
+  m_documentState.m_resolvedTextStyles[name] = resolvedStyle;
+  return resolvedStyle;
 }
 
 std::string libabw::ABWContentCollector::_findDocumentProperty(const char *const name)
@@ -1175,11 +1184,18 @@ void libabw::ABWContentCollector::_fillParagraphProperties(librevenge::RVNGPrope
   if (findInt(_findParagraphProperty("widows"), intValue))
     propList.insert("fo:widows", intValue);
 
-  librevenge::RVNGPropertyListVector tabStops;
-  parseTabStops(_findParagraphProperty("tabstops"), tabStops);
+  // The tab stops of the style were parsed when it was resolved.
+  const ABWStyledProperties &paragraphStyle = m_ps->m_currentParagraphStyle;
+  librevenge::RVNGPropertyListVector ownTabStops;
+  const librevenge::RVNGPropertyListVector *tabStops = &ownTabStops;
+  const auto ownIter = paragraphStyle.m_own.find("tabstops");
+  if (ownIter != paragraphStyle.m_own.end())
+    parseTabStops(ownIter->second, ownTabStops);
+  else if (paragraphStyle.m_style)
+    tabStops = &paragraphStyle.m_style->m_tabStops;
 
-  if (tabStops.count())
-    propList.insert("style:tab-stops", tabStops);
+  if (tabStops->count())
+    propList.insert("style:tab-stops", *tabStops);
 
   sValue = _findParagraphProperty("dom-dir");
   if (sValue == "ltr")
@@ -1191,8 +1207,9 @@ void libabw::ABWContentCollector::_fillParagraphProperties(librevenge::RVNGPrope
     propList.insert("fo:break-before", "page");
   else if (m_ps->m_deferredColumnBreak)
     propList.insert("fo:break-before", "column");
-  _addBorderProperties(m_ps->m_currentParagraphStyle.m_own,
-                       m_ps->m_currentParagraphStyle.m_style.get(), propList);
+  _addBorderProperties(paragraphStyle.m_own,
+                       paragraphStyle.m_style ? &paragraphStyle.m_style->m_properties : nullptr,
+                       propList);
   m_ps->m_deferredPageBreak = false;
   m_ps->m_deferredColumnBreak = false;
 }

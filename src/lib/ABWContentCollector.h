@@ -42,6 +42,16 @@ struct ABWStyle
   ABWPropertyMap properties;
 };
 
+//! a text style together with the whole chain it is based on
+struct ABWResolvedTextStyle
+{
+  ABWResolvedTextStyle() : m_properties(), m_tabStops() {}
+
+  ABWPropertyMap m_properties;
+  //! the parsed tabstops property of m_properties
+  librevenge::RVNGPropertyListVector m_tabStops;
+};
+
 //! the properties of a paragraph or a span
 struct ABWStyledProperties
 {
@@ -53,7 +63,7 @@ struct ABWStyledProperties
   }
 
   //! the properties of the whole style chain, or null for no style
-  std::shared_ptr<const ABWPropertyMap> m_style;
+  std::shared_ptr<const ABWResolvedTextStyle> m_style;
   //! the properties given on the element itself, which override those of the style
   ABWPropertyMap m_own;
 };
@@ -66,7 +76,7 @@ struct ABWContentDocumentState
 
   std::map<std::string, ABWStyle> m_textStyles;
   //! the properties of the whole style chain of each text style name looked up so far
-  std::map<std::string, std::shared_ptr<const ABWPropertyMap>> m_resolvedTextStyles;
+  std::map<std::string, std::shared_ptr<const ABWResolvedTextStyle>> m_resolvedTextStyles;
   ABWPropertyMap m_documentStyle;
 
   //! the number of tables opened so far in the document, frames included
@@ -251,7 +261,7 @@ private:
   void _openFooter();
   void _closeFooter();
 
-  std::shared_ptr<const ABWPropertyMap> _resolveTextStyle(const std::string &name);
+  std::shared_ptr<const ABWResolvedTextStyle> _resolveTextStyle(const std::string &name);
   std::string _findDocumentProperty(const char *name);
   std::string _findParagraphProperty(const char *name);
   std::string _findCharacterProperty(const char *name);
