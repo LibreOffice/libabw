@@ -13,7 +13,7 @@
 
 // A safeguard against many page spans with large headers, and against many references to one
 // large image. Each replayed element counts as REPLAYED_ELEMENT_SIZE bytes plus the size of its
-// text or binary data.
+// text, binary data or properties.
 #define MAX_REPLAYED_SIZE (1ull << 28)
 #define REPLAYED_ELEMENT_SIZE 256u
 
@@ -59,7 +59,7 @@ public:
   virtual void write(librevenge::RVNGTextInterface *iface,
                      const OutputElementsMap_t *footers,
                      const OutputElementsMap_t *headers) const = 0;
-  //! the size in bytes of the text or binary data of the element
+  //! the size in bytes of the text, binary data or properties of the element
   virtual unsigned long dataSize() const
   {
     return 0;
@@ -75,6 +75,20 @@ public:
   {
     return 0;
   }
+};
+
+class ABWPropertyListElement : public ABWOutputElement
+{
+public:
+  ABWPropertyListElement(const librevenge::RVNGPropertyList &propList) :
+    m_propList(propList) {}
+  ~ABWPropertyListElement() override {}
+  unsigned long dataSize() const override
+  {
+    return m_propList.getPropString().size();
+  }
+protected:
+  librevenge::RVNGPropertyList m_propList;
 };
 
 class ABWCloseEndnoteElement : public ABWOutputElement
@@ -270,30 +284,26 @@ private:
   librevenge::RVNGBinaryData m_data;
 };
 
-class ABWInsertFieldElement : public ABWOutputElement
+class ABWInsertFieldElement : public ABWPropertyListElement
 {
 public:
   ABWInsertFieldElement(const librevenge::RVNGPropertyList &propList) :
-    m_propList(propList) {}
+    ABWPropertyListElement(propList) {}
   ~ABWInsertFieldElement() override {}
   void write(librevenge::RVNGTextInterface *iface,
              const OutputElementsMap_t *footers,
              const OutputElementsMap_t *headers) const override;
-private:
-  librevenge::RVNGPropertyList m_propList;
 };
 
-class ABWInsertCoveredTableCellElement : public ABWOutputElement
+class ABWInsertCoveredTableCellElement : public ABWPropertyListElement
 {
 public:
   ABWInsertCoveredTableCellElement(const librevenge::RVNGPropertyList &propList) :
-    m_propList(propList) {}
+    ABWPropertyListElement(propList) {}
   ~ABWInsertCoveredTableCellElement() override {}
   void write(librevenge::RVNGTextInterface *iface,
              const OutputElementsMap_t *footers,
              const OutputElementsMap_t *headers) const override;
-private:
-  librevenge::RVNGPropertyList m_propList;
 };
 
 class ABWInsertLineBreakElement : public ABWOutputElement
@@ -343,117 +353,101 @@ private:
   librevenge::RVNGString m_text;
 };
 
-class ABWOpenEndnoteElement : public ABWOutputElement
+class ABWOpenEndnoteElement : public ABWPropertyListElement
 {
 public:
   ABWOpenEndnoteElement(const librevenge::RVNGPropertyList &propList) :
-    m_propList(propList) {}
+    ABWPropertyListElement(propList) {}
   ~ABWOpenEndnoteElement() override {}
   void write(librevenge::RVNGTextInterface *iface,
              const OutputElementsMap_t *footers,
              const OutputElementsMap_t *headers) const override;
-private:
-  librevenge::RVNGPropertyList m_propList;
 };
 
-class ABWOpenFooterElement : public ABWOutputElement
+class ABWOpenFooterElement : public ABWPropertyListElement
 {
 public:
   ABWOpenFooterElement(const librevenge::RVNGPropertyList &propList) :
-    m_propList(propList) {}
+    ABWPropertyListElement(propList) {}
   ~ABWOpenFooterElement() override {}
   void write(librevenge::RVNGTextInterface *iface,
              const OutputElementsMap_t *footers,
              const OutputElementsMap_t *headers) const override;
-private:
-  librevenge::RVNGPropertyList m_propList;
 };
 
-class ABWOpenFootnoteElement : public ABWOutputElement
+class ABWOpenFootnoteElement : public ABWPropertyListElement
 {
 public:
   ABWOpenFootnoteElement(const librevenge::RVNGPropertyList &propList) :
-    m_propList(propList) {}
+    ABWPropertyListElement(propList) {}
   ~ABWOpenFootnoteElement() override {}
   void write(librevenge::RVNGTextInterface *iface,
              const OutputElementsMap_t *footers,
              const OutputElementsMap_t *headers) const override;
-private:
-  librevenge::RVNGPropertyList m_propList;
 };
 
-class ABWOpenFrameElement : public ABWOutputElement
+class ABWOpenFrameElement : public ABWPropertyListElement
 {
 public:
   ABWOpenFrameElement(const librevenge::RVNGPropertyList &propList) :
-    m_propList(propList) {}
+    ABWPropertyListElement(propList) {}
   ~ABWOpenFrameElement() override {}
   void write(librevenge::RVNGTextInterface *iface,
              const OutputElementsMap_t *footers,
              const OutputElementsMap_t *headers) const override;
-private:
-  librevenge::RVNGPropertyList m_propList;
 };
 
-class ABWOpenHeaderElement : public ABWOutputElement
+class ABWOpenHeaderElement : public ABWPropertyListElement
 {
 public:
   ABWOpenHeaderElement(const librevenge::RVNGPropertyList &propList) :
-    m_propList(propList) {}
+    ABWPropertyListElement(propList) {}
   ~ABWOpenHeaderElement() override {}
   void write(librevenge::RVNGTextInterface *iface,
              const OutputElementsMap_t *footers,
              const OutputElementsMap_t *headers) const override;
-private:
-  librevenge::RVNGPropertyList m_propList;
 };
 
-class ABWOpenLinkElement : public ABWOutputElement
+class ABWOpenLinkElement : public ABWPropertyListElement
 {
 public:
   ABWOpenLinkElement(const librevenge::RVNGPropertyList &propList) :
-    m_propList(propList) {}
+    ABWPropertyListElement(propList) {}
   ~ABWOpenLinkElement() override {}
   void write(librevenge::RVNGTextInterface *iface,
              const OutputElementsMap_t *footers,
              const OutputElementsMap_t *headers) const override;
-private:
-  librevenge::RVNGPropertyList m_propList;
 };
 
-class ABWOpenListElementElement : public ABWOutputElement
+class ABWOpenListElementElement : public ABWPropertyListElement
 {
 public:
   ABWOpenListElementElement(const librevenge::RVNGPropertyList &propList) :
-    m_propList(propList) {}
+    ABWPropertyListElement(propList) {}
   ~ABWOpenListElementElement() override {}
   void write(librevenge::RVNGTextInterface *iface,
              const OutputElementsMap_t *footers,
              const OutputElementsMap_t *headers) const override;
-private:
-  librevenge::RVNGPropertyList m_propList;
 };
 
-class ABWOpenOrderedListLevelElement : public ABWOutputElement
+class ABWOpenOrderedListLevelElement : public ABWPropertyListElement
 {
 public:
   ABWOpenOrderedListLevelElement(const librevenge::RVNGPropertyList &propList) :
-    m_propList(propList) {}
+    ABWPropertyListElement(propList) {}
   ~ABWOpenOrderedListLevelElement() override {}
   void write(librevenge::RVNGTextInterface *iface,
              const OutputElementsMap_t *footers,
              const OutputElementsMap_t *headers) const override;
-private:
-  librevenge::RVNGPropertyList m_propList;
 };
 
-class ABWOpenPageSpanElement : public ABWOutputElement
+class ABWOpenPageSpanElement : public ABWPropertyListElement
 {
 public:
   ABWOpenPageSpanElement(const librevenge::RVNGPropertyList &propList,
                          int footer, int footerLeft, int footerFirst, int footerLast,
                          int header, int headerLeft, int headerFirst, int headerLast) :
-    m_propList(propList),
+    ABWPropertyListElement(propList),
     m_footer(footer),
     m_footerLeft(footerLeft),
     m_footerFirst(footerFirst),
@@ -471,7 +465,6 @@ public:
 private:
   void _writeElements(librevenge::RVNGTextInterface *iface, int id,
                       const OutputElementsMap_t *elements) const;
-  librevenge::RVNGPropertyList m_propList;
   int m_footer;
   int m_footerLeft;
   int m_footerFirst;
@@ -482,108 +475,92 @@ private:
   int m_headerLast;
 };
 
-class ABWOpenParagraphElement : public ABWOutputElement
+class ABWOpenParagraphElement : public ABWPropertyListElement
 {
 public:
   ABWOpenParagraphElement(const librevenge::RVNGPropertyList &propList) :
-    m_propList(propList) {}
+    ABWPropertyListElement(propList) {}
   ~ABWOpenParagraphElement() override {}
   void write(librevenge::RVNGTextInterface *iface,
              const OutputElementsMap_t *footers,
              const OutputElementsMap_t *headers) const override;
-private:
-  librevenge::RVNGPropertyList m_propList;
 };
 
-class ABWOpenSectionElement : public ABWOutputElement
+class ABWOpenSectionElement : public ABWPropertyListElement
 {
 public:
   ABWOpenSectionElement(const librevenge::RVNGPropertyList &propList) :
-    m_propList(propList) {}
+    ABWPropertyListElement(propList) {}
   ~ABWOpenSectionElement() override {}
   void write(librevenge::RVNGTextInterface *iface,
              const OutputElementsMap_t *footers,
              const OutputElementsMap_t *headers) const override;
-private:
-  librevenge::RVNGPropertyList m_propList;
 };
 
-class ABWOpenSpanElement : public ABWOutputElement
+class ABWOpenSpanElement : public ABWPropertyListElement
 {
 public:
   ABWOpenSpanElement(const librevenge::RVNGPropertyList &propList) :
-    m_propList(propList) {}
+    ABWPropertyListElement(propList) {}
   ~ABWOpenSpanElement() override {}
   void write(librevenge::RVNGTextInterface *iface,
              const OutputElementsMap_t *footers,
              const OutputElementsMap_t *headers) const override;
-private:
-  librevenge::RVNGPropertyList m_propList;
 };
 
-class ABWOpenTableElement : public ABWOutputElement
+class ABWOpenTableElement : public ABWPropertyListElement
 {
 public:
   ABWOpenTableElement(const librevenge::RVNGPropertyList &propList) :
-    m_propList(propList) {}
+    ABWPropertyListElement(propList) {}
   ~ABWOpenTableElement() override {}
   void write(librevenge::RVNGTextInterface *iface,
              const OutputElementsMap_t *footers,
              const OutputElementsMap_t *headers) const override;
-private:
-  librevenge::RVNGPropertyList m_propList;
 };
 
-class ABWOpenTableCellElement : public ABWOutputElement
+class ABWOpenTableCellElement : public ABWPropertyListElement
 {
 public:
   ABWOpenTableCellElement(const librevenge::RVNGPropertyList &propList) :
-    m_propList(propList) {}
+    ABWPropertyListElement(propList) {}
   ~ABWOpenTableCellElement() override {}
   void write(librevenge::RVNGTextInterface *iface,
              const OutputElementsMap_t *footers,
              const OutputElementsMap_t *headers) const override;
-private:
-  librevenge::RVNGPropertyList m_propList;
 };
 
-class ABWOpenTableRowElement : public ABWOutputElement
+class ABWOpenTableRowElement : public ABWPropertyListElement
 {
 public:
   ABWOpenTableRowElement(const librevenge::RVNGPropertyList &propList) :
-    m_propList(propList) {}
+    ABWPropertyListElement(propList) {}
   ~ABWOpenTableRowElement() override {}
   void write(librevenge::RVNGTextInterface *iface,
              const OutputElementsMap_t *footers,
              const OutputElementsMap_t *headers) const override;
-private:
-  librevenge::RVNGPropertyList m_propList;
 };
 
-class ABWOpenTextBoxElement : public ABWOutputElement
+class ABWOpenTextBoxElement : public ABWPropertyListElement
 {
 public:
   ABWOpenTextBoxElement(const librevenge::RVNGPropertyList &propList) :
-    m_propList(propList) {}
+    ABWPropertyListElement(propList) {}
   ~ABWOpenTextBoxElement() override {}
   void write(librevenge::RVNGTextInterface *iface,
              const OutputElementsMap_t *footers,
              const OutputElementsMap_t *headers) const override;
-private:
-  librevenge::RVNGPropertyList m_propList;
 };
 
-class ABWOpenUnorderedListLevelElement : public ABWOutputElement
+class ABWOpenUnorderedListLevelElement : public ABWPropertyListElement
 {
 public:
   ABWOpenUnorderedListLevelElement(const librevenge::RVNGPropertyList &propList) :
-    m_propList(propList) {}
+    ABWPropertyListElement(propList) {}
   ~ABWOpenUnorderedListLevelElement() override {}
   void write(librevenge::RVNGTextInterface *iface,
              const OutputElementsMap_t *footers,
              const OutputElementsMap_t *headers) const override;
-private:
-  librevenge::RVNGPropertyList m_propList;
 };
 
 } // namespace libabw
