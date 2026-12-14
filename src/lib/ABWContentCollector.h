@@ -120,6 +120,7 @@ struct ABWContentParsingState
   bool m_isPageFrame;
 
   bool m_isSpanOpened;
+  bool m_isLinkOpened;
   bool m_isParagraphOpened;
   bool m_isListElementOpened;
   bool m_inParagraphOrListElement;

@@ -373,6 +373,7 @@ libabw::ABWContentParsingState::ABWContentParsingState() :
   m_isPageFrame(false),
 
   m_isSpanOpened(false),
+  m_isLinkOpened(false),
   m_isParagraphOpened(false),
   m_isListElementOpened(false),
   m_inParagraphOrListElement(false),
@@ -422,6 +423,7 @@ libabw::ABWContentParsingState::ABWContentParsingState(const ABWContentParsingSt
   m_isPageFrame(ps.m_isPageFrame),
 
   m_isSpanOpened(ps.m_isSpanOpened),
+  m_isLinkOpened(ps.m_isLinkOpened),
   m_isParagraphOpened(ps.m_isParagraphOpened),
   m_isListElementOpened(ps.m_isListElementOpened),
   m_inParagraphOrListElement(ps.m_inParagraphOrListElement),
@@ -949,6 +951,7 @@ void libabw::ABWContentCollector::closeParagraphOrListElement()
 
 void libabw::ABWContentCollector::openLink(const char *href)
 {
+  closeLink();
   if (m_ps->m_isSpanOpened)
     _closeSpan();
   _openBlock();
@@ -956,15 +959,19 @@ void libabw::ABWContentCollector::openLink(const char *href)
   if (href)
     propList.insert("xlink:href", decodeUrl(href).c_str());
   m_outputElements.addOpenLink(propList);
+  m_ps->m_isLinkOpened = true;
   if (!m_ps->m_isSpanOpened)
     _openSpan();
 }
 
 void libabw::ABWContentCollector::closeLink()
 {
+  if (!m_ps->m_isLinkOpened)
+    return;
   if (m_ps->m_isSpanOpened)
     _closeSpan();
   m_outputElements.addCloseLink();
+  m_ps->m_isLinkOpened = false;
 }
 
 void libabw::ABWContentCollector::closeSpan()
@@ -1661,6 +1668,8 @@ void libabw::ABWContentCollector::openFoot(const char *id)
 
 void libabw::ABWContentCollector::closeFoot()
 {
+  if (!m_ps->m_isNote)
+    return;
   _closeBlock();
   m_ps->m_currentListLevel = 0;
   _changeList();
@@ -1693,6 +1702,8 @@ void libabw::ABWContentCollector::openEndnote(const char *id)
 
 void libabw::ABWContentCollector::closeEndnote()
 {
+  if (!m_ps->m_isNote)
+    return;
   _closeBlock();
   m_ps->m_currentListLevel = 0;
   _changeList();
