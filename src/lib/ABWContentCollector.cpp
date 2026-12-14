@@ -1244,6 +1244,7 @@ void libabw::ABWContentCollector::_closeBlock()
 {
   if (!m_ps->m_isParagraphOpened && !m_ps->m_isListElementOpened)
     return;
+  closeLink();
   if (m_ps->m_isSpanOpened)
     _closeSpan();
   if (m_ps->m_isParagraphOpened)
