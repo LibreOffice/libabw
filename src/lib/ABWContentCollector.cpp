@@ -150,7 +150,7 @@ void parseTableColumns(const std::string &str, librevenge::RVNGPropertyListVecto
 
     ABWUnit unit(ABW_NONE);
     double value(0.0);
-    if (findDouble(token, value, unit) || ABW_IN != unit)
+    if (findDouble(token, value, unit) && ABW_IN == unit)
     {
       librevenge::RVNGPropertyList propList;
       propList.insert("style:column-width", value);
