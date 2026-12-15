@@ -218,7 +218,11 @@ void libabw::ABWStylesCollector::collectData(const char *name, const char *mimeT
 {
   if (!name)
     return;
-  m_data[name] = ABWData(mimeType ? mimeType : "", data);
+  const std::string type(mimeType ? mimeType : "");
+  // The data is only ever inserted as an image.
+  if (!type.empty() && type.compare(0, 6, "image/") != 0)
+    return;
+  m_data[name] = ABWData(type.c_str(), data);
 }
 
 void libabw::ABWStylesCollector::_processList(int id, const char *listDelim, int parentid, int startValue, int type)
