@@ -97,7 +97,7 @@ bool ABWZlibStream::inflateNextBlock()
     {
       unsigned long numBytesRead(0);
       const unsigned char *p = m_compressed->read(BLOCK_SIZE, numBytesRead);
-      if (!p || !numBytesRead)
+      if (!p || !numBytesRead || numBytesRead > BLOCK_SIZE)
       {
         m_finished = true;
         break;
