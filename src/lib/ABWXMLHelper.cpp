@@ -34,17 +34,24 @@ extern "C" {
     if ((!input) || (!buffer) || (len < 0))
       return -1;
 
-    if (input->isEnd())
-      return 0;
+    try
+    {
+      if (input->isEnd())
+        return 0;
 
-    unsigned long tmpNumBytesRead = 0;
-    const unsigned char *tmpBuffer = input->read((unsigned long) len, tmpNumBytesRead);
+      unsigned long tmpNumBytesRead = 0;
+      const unsigned char *tmpBuffer = input->read((unsigned long) len, tmpNumBytesRead);
 
-    if (tmpNumBytesRead > (unsigned long) len)
+      if (tmpNumBytesRead > (unsigned long) len)
+        return -1;
+      if (tmpBuffer && tmpNumBytesRead)
+        memcpy(buffer, tmpBuffer, tmpNumBytesRead);
+      return int(tmpNumBytesRead);
+    }
+    catch (...)
+    {
       return -1;
-    if (tmpBuffer && tmpNumBytesRead)
-      memcpy(buffer, tmpBuffer, tmpNumBytesRead);
-    return int(tmpNumBytesRead);
+    }
   }
 
 #ifdef DEBUG
