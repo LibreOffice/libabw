@@ -2050,6 +2050,11 @@ void libabw::ABWContentCollector::openTable(const char *props)
     _openContainer();
   else if (!m_ps->m_tableStates.top().m_isTableCellOpened)
     _openTableCell();
+  if (m_ps->m_parsingContext == ABW_FRAME_IMAGE)
+  {
+    ABW_DEBUG_MSG(("libabw::ABWContentCollector::openTable: can not open a table\n"));
+    m_ps->m_parsingContext=ABW_FRAME_UNKNOWN;
+  }
 
   m_ps->m_tableStates.push(ABWContentTableState());
   m_ps->m_tableStates.top().m_currentTableId = m_documentState.m_tableCounter++;
